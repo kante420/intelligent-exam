@@ -42,9 +42,10 @@ export default function App() {
 
   const [darkMode, setDarkMode] = useState<boolean>(() => {
     try {
-      return localStorage.getItem(STORAGE_THEME) === 'dark';
+      const saved = localStorage.getItem(STORAGE_THEME);
+      return saved ? saved === 'dark' : true; // Default to sleek dark mode
     } catch {
-      return false;
+      return true;
     }
   });
 

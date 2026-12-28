@@ -147,6 +147,7 @@ const SubQuestionBlock: React.FC<{
                   )}
 
                   <div className="step-explanation">
+                    <div className="step-section-label label-why">Why &amp; How</div>
                     <MathText text={step.explanation} />
                   </div>
 

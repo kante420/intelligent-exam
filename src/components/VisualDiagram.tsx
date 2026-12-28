@@ -673,11 +673,11 @@ export const VisualDiagram: React.FC<VisualDiagramProps> = ({ data, rawFallback 
                     {edge.label && !edge.pruned && (
                       <g transform={`translate(${lx}, ${ly})`}>
                         <rect
-                          x={-Math.max(18, edge.label.length * 3.5 + 8)}
-                          y={-9}
-                          width={Math.max(36, edge.label.length * 7 + 16)}
-                          height={18}
-                          rx={9}
+                          x={-Math.max(20, edge.label.length * 3.4 + 9)}
+                          y={-10}
+                          width={Math.max(40, edge.label.length * 6.8 + 18)}
+                          height={20}
+                          rx={10}
                           className="vd-edge-label-bg"
                         />
                         <text textAnchor="middle" dominantBaseline="central" className="vd-edge-label">

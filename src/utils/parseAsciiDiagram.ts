@@ -6,6 +6,9 @@ interface RawTreeLine {
 }
 
 function parseBoxTreeLines(diagram: string): { title?: string; items: RawTreeLine[] } | null {
+  // Reject 2D box-art / MDP / flow graphs so they are never mis-parsed as trees
+  if (/[┌┐┘╭╮╯╰]/.test(diagram)) return null;
+
   const lines = diagram.split('\n').map((l) => l.replace(/\r$/, ''));
   const items: RawTreeLine[] = [];
   let title: string | undefined;
@@ -15,7 +18,12 @@ function parseBoxTreeLines(diagram: string): { title?: string; items: RawTreeLin
     if (!trimmed) continue;
 
     // Skip footer legend/summary lines that come after the tree
-    if (/^(Pruned|Note:|Legend|Result|Solution|Total|Generated|Explored|Expanded|Depth)/i.test(trimmed) && items.length > 1) {
+    if (
+      /^(Pruned|Note:|Legend|Result|Solution|Total|Generated|Explored|Expanded|Depth)/i.test(
+        trimmed
+      ) &&
+      items.length > 1
+    ) {
       continue;
     }
 
@@ -23,24 +31,32 @@ function parseBoxTreeLines(diagram: string): { title?: string; items: RawTreeLin
     const branchMatch = raw.match(/^([\s│]*)(├──|└──)\s*(.*)$/);
     if (branchMatch) {
       const prefix = branchMatch[1];
-      // Each indentation level in box trees is typically 4 or 5 chars
       const depth = Math.max(1, Math.round(prefix.length / 4) || 1);
-      // Better depth calculation: count prefix segments matching (│\s+|\s{3,})
       const segs = prefix.match(/(?:│\s*|\s{3,5})/g);
       const calcDepth = segs ? segs.length + 1 : depth;
-      items.push({ depth: calcDepth, text: branchMatch[3].trim() });
+      const body = branchMatch[3].trim();
+
+      // Expand inline chains like "A1 ──► B2 ──► C3" into parent->child nodes
+      if (/─{1,4}[►>]|──>/.test(body)) {
+        const parts = body.split(/\s*(?:─+[►>]|--+>)\s*/).map((s) => s.trim()).filter(Boolean);
+        parts.forEach((part, pIdx) => {
+          items.push({ depth: calcDepth + pIdx, text: part });
+        });
+      } else {
+        items.push({ depth: calcDepth, text: body });
+      }
       continue;
     }
 
     // If we haven't started collecting nodes yet:
     if (items.length === 0) {
-      // Header line ending in ':'
-      if (/:$/.test(trimmed) && !/[(\[]/.test(trimmed)) {
-        title = trimmed.slice(0, -1).trim();
+      // Header line ending in ':' or starting with "Annotated "
+      if ((/:$/.test(trimmed) && !/[(\[]/.test(trimmed)) || /^Annotated\s+/i.test(trimmed)) {
+        title = trimmed.replace(/:$/, '').trim();
         continue;
       }
       // Root node line
-      if (/^[(\[=A-Za-z0-9]/.test(trimmed) && !/^[-=~]+$/.test(trimmed)) {
+      if (/^[(\[=A-Za-z0-9]/.test(trimmed) && !/^[-=~─│┬┴┼]+$/.test(trimmed)) {
         items.push({ depth: 0, text: trimmed });
       }
     }
@@ -76,15 +92,20 @@ function parseSearchNodeText(raw: string, isRoot: boolean): {
 } {
   let text = raw.trim();
   const isGoal = /<--\s*GOAL|\[GOAL\]|★/i.test(text) || /^\[[^\]]+\](\s*<--.*)?$/.test(text);
-  const isDup = /==.+==/.test(text) || /\bdup(licate)?\b|\bclosed\s+path\b|\balready\s+explored\b/i.test(text);
+  const isDup =
+    /==.+==/.test(text) ||
+    /══/.test(text) ||
+    /\bdup(licate)?\b|\bclosed\s+path\b|\balready\s+explored\b/i.test(text);
   const isOpen = /\(open\b/i.test(text) || /\bopen\)/i.test(text) || /\bnot\s+expanded\b/i.test(text);
-  const isDead = /\bdead[- ]?end\b|\bcutoff\b|\bcycle\b|\bloop\b|\bfail(ed|ure)?\b/i.test(text);
+  const isDead = /\bdead[- ]?end\b|\bcutoff\b|\bcycle\b|\bloop\b|\bfail(ed|ure)?\b|\|cut/i.test(text);
   const isExpanded = !isGoal && !isDup && !isOpen && !isDead && (isRoot || /^\(/.test(text));
 
   // Clean arrows/markers
   text = text
     .replace(/<--.*$/i, '')
     .replace(/==/g, '')
+    .replace(/══/g, '')
+    .replace(/\|cut\b/gi, '')
     .replace(/★/g, '')
     .trim();
 
@@ -141,8 +162,8 @@ function parseDecisionNodeText(raw: string): {
   const pruned = /✂|pruned/i.test(text);
   let edgeLabel: string | undefined;
 
-  // Split edge label like "High → [Usage]" or "Low -> Yes (4,0)"
-  const arrowSplit = text.match(/^(.+?)\s*(?:→|->|=>|:)\s*(.+)$/);
+  // Split edge label like "High ──► [Usage]" or "Low -> Yes (4,0)"
+  const arrowSplit = text.match(/^(.+?)\s*(?:─+[►>]|--+>|→|->|=>|:)\s*(.+)$/);
   if (arrowSplit && !arrowSplit[1].startsWith('[')) {
     edgeLabel = arrowSplit[1].trim().slice(0, 22);
     text = arrowSplit[2].trim();
