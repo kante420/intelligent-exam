@@ -16,8 +16,12 @@ import {
 import { ProblemItem, SubQuestion, TheoryUnit } from '../types';
 import { DisplayFormula, MathText } from './MathText';
 import { TableView } from './TableView';
+import { VisualDiagram } from './VisualDiagram';
+import { parseAsciiDiagram } from '../utils/parseAsciiDiagram';
+import { CUSTOM_VISUALS } from '../data/visuals';
 
 interface ProblemCardProps {
+  collectionId: string;
   problem: ProblemItem;
   studyMode: 'all' | 'step';
   isMastered: boolean;
@@ -27,11 +31,13 @@ interface ProblemCardProps {
 }
 
 const SubQuestionBlock: React.FC<{
+  collectionId: string;
+  problemId: string;
   sq: SubQuestion;
   studyMode: 'all' | 'step';
   onOpenUnitDrawer: (unitId: string) => void;
   unitsById: Record<string, TheoryUnit>;
-}> = ({ sq, studyMode, onOpenUnitDrawer, unitsById }) => {
+}> = ({ collectionId, problemId, sq, studyMode, onOpenUnitDrawer, unitsById }) => {
   const [revealedCount, setRevealedCount] = useState<number>(0);
   const [showFinal, setShowFinal] = useState<boolean>(false);
   const [collapsed, setCollapsed] = useState<boolean>(false);
@@ -153,11 +159,26 @@ const SubQuestionBlock: React.FC<{
 
                   {step.table && <TableView table={step.table} />}
 
-                  {step.diagram && (
-                    <div className="step-diagram">
-                      <pre>{step.diagram}</pre>
-                    </div>
-                  )}
+                  {(() => {
+                    const vKey = `${collectionId}|${problemId}|${sq.id}|${idx}`;
+                    const visual =
+                      step.visual ||
+                      CUSTOM_VISUALS[vKey] ||
+                      (step.diagram
+                        ? parseAsciiDiagram(step.diagram, step.unitRef, step.title)
+                        : null);
+                    if (visual) {
+                      return <VisualDiagram data={visual} rawFallback={step.diagram} />;
+                    }
+                    if (step.diagram) {
+                      return (
+                        <div className="step-diagram">
+                          <pre>{step.diagram}</pre>
+                        </div>
+                      );
+                    }
+                    return null;
+                  })()}
 
                   {step.result && (
                     <div className="step-result-pill">
@@ -189,6 +210,7 @@ const SubQuestionBlock: React.FC<{
 };
 
 export const ProblemCard: React.FC<ProblemCardProps> = ({
+  collectionId,
   problem,
   studyMode,
   isMastered,
@@ -284,6 +306,8 @@ export const ProblemCard: React.FC<ProblemCardProps> = ({
         {problem.subQuestions.map((sq) => (
           <SubQuestionBlock
             key={sq.id}
+            collectionId={collectionId}
+            problemId={problem.id}
             sq={sq}
             studyMode={studyMode}
             onOpenUnitDrawer={onOpenUnitDrawer}

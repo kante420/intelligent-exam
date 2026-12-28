@@ -126,6 +126,7 @@ export const CollectionView: React.FC<CollectionViewProps> = ({
         {displayedProblems.map((problem) => (
           <ProblemCard
             key={problem.id}
+            collectionId={collection.id}
             problem={problem}
             studyMode={studyMode}
             isMastered={masteredIds.has(problem.id)}

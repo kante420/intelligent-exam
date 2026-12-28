@@ -10,6 +10,63 @@ export interface FigureItem {
   caption: string;
 }
 
+export type DiagramNodeKind =
+  | 'root'
+  | 'expanded'
+  | 'open'
+  | 'goal'
+  | 'duplicate'
+  | 'deadend'
+  | 'max'
+  | 'min'
+  | 'leaf'
+  | 'pruned'
+  | 'chance'
+  | 'attr'
+  | 'class-pos'
+  | 'class-neg'
+  | 'class-other'
+  | 'state'
+  | 'terminal-pos'
+  | 'terminal-neg'
+  | 'proof'
+  | 'fail';
+
+export interface DiagramNode {
+  id: string;
+  label: string;
+  sublabel?: string;
+  badge?: string;
+  kind?: DiagramNodeKind;
+  parentId?: string;
+  edgeLabel?: string;
+  highlight?: boolean;
+  pruned?: boolean;
+  step?: number;
+  x?: number;
+  y?: number;
+}
+
+export interface DiagramEdge {
+  from: string;
+  to: string;
+  label?: string;
+  directed?: boolean;
+  highlight?: boolean;
+  pruned?: boolean;
+  step?: number;
+  curve?: number;
+  selfLoopAngle?: number; // degrees, for self-loops
+}
+
+export interface VisualGraphData {
+  type: 'search-tree' | 'game-tree' | 'decision-tree' | 'graph' | 'mdp' | 'proof-tree';
+  title?: string;
+  nodes: DiagramNode[];
+  edges?: DiagramEdge[];
+  stepNotes?: Record<number, string>;
+}
+
 export interface SolutionStep {
   title: string;
   methodUsed?: string;
@@ -19,6 +76,7 @@ export interface SolutionStep {
   calculation?: string; // Optional step-by-step arithmetic/symbolic breakdown
   table?: DataTable;
   diagram?: string; // Monospace tree / search trace / game tree visualization
+  visual?: VisualGraphData; // Interactive step-by-step SVG tree / graph
   result?: string; // Highlighted partial takeaway for this step
 }
 
